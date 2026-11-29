@@ -8,6 +8,9 @@ import {
   ArrowUp,
   AlertCircle,
   RotateCcw,
+  FileCode,
+  X,
+  Paperclip,
 } from "lucide-react";
 import MessageBubble from "../MessageBubble/MessageBubble";
 import { api } from "../../services/api";
@@ -21,7 +24,8 @@ export default function ChatInterface({
   const [messages, setMessages] = useState([]);
   const [inputQuery, setInputQuery] = useState("");
   const [attachedCode, setAttachedCode] = useState("");
-  const [showCodeInput, setShowCodeInput] = useState(false);
+  const [attachedFile, setAttachedFile] = useState(null);
+  const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState("all");
   const [isLoading, setIsLoading] = useState(false);
   const [isSessionLoading, setIsSessionLoading] = useState(false);
@@ -30,6 +34,34 @@ export default function ChatInterface({
 
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const attachMenuRef = useRef(null);
+
+  // Close attach menu on click outside or Escape key
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        attachMenuRef.current &&
+        !attachMenuRef.current.contains(event.target) &&
+        !event.target.closest("#attach-button")
+      ) {
+        setShowAttachMenu(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setShowAttachMenu(false);
+      }
+    };
+    if (showAttachMenu) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showAttachMenu]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -91,15 +123,47 @@ export default function ChatInterface({
     }
   };
 
+  const handleFileAttach = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      alert("File size exceeds 2 MB limit.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = event.target?.result || "";
+      setAttachedFile({
+        name: file.name,
+        size: file.size,
+      });
+      setAttachedCode(content);
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const handleRemoveFile = () => {
+    setAttachedFile(null);
+    setAttachedCode("");
+  };
+
   const handleSend = async (e, retryQuery = null) => {
     if (e) e.preventDefault();
-    const query = (typeof retryQuery === "string" ? retryQuery : inputQuery).trim();
-    if (!query || isLoading) return;
+    let query = (typeof retryQuery === "string" ? retryQuery : inputQuery).trim();
+    if ((!query && !attachedCode) || isLoading) return;
+
+    if (!query && attachedFile) {
+      query = `Please review and explain this attached file (${attachedFile.name}) according to our company standards.`;
+    }
 
     const userMessage = {
       role: "user",
       message: query,
       attached_code: !retryQuery && attachedCode.trim() ? attachedCode.trim() : null,
+      attached_file_name: !retryQuery && attachedFile?.name ? attachedFile.name : null,
       created_at: new Date().toISOString(),
     };
 
@@ -107,7 +171,7 @@ export default function ChatInterface({
     if (!retryQuery) {
       setInputQuery("");
       setAttachedCode("");
-      setShowCodeInput(false);
+      setAttachedFile(null);
     }
     setIsLoading(true);
 
@@ -339,29 +403,20 @@ export default function ChatInterface({
       <div className="w-full pb-4 px-4 bg-gradient-to-t from-bg-base via-bg-base to-transparent pt-2 shrink-0">
         <div className="max-w-3xl sm:max-w-4xl mx-auto">
           <form onSubmit={handleSend} className="space-y-2">
-            {/* Collapsible Attached Code Snippet Box */}
-            {showCodeInput && (
-              <div className="rounded-2xl border border-brand-orangeBorder bg-bg-input p-3.5 space-y-1.5 text-xs shadow-md animate-fade-in-up">
-                <div className="flex items-center justify-between text-[11px] text-text-secondary font-medium">
-                  <span className="flex items-center space-x-1.5">
-                    <Code2 className="w-4 h-4 text-brand-primary" />
-                    <span>Attach Code Snippet (Query Context)</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowCodeInput(false)}
-                    className="text-text-muted hover:text-text-primary px-2 py-0.5 rounded hover:bg-bg-hover"
-                  >
-                    Hide
-                  </button>
-                </div>
-                <textarea
-                  rows={4}
-                  value={attachedCode}
-                  onChange={(e) => setAttachedCode(e.target.value)}
-                  placeholder="Paste code here..."
-                  className="w-full p-2.5 bg-bg-card rounded-xl border border-border-subtle font-mono text-[11px] text-text-primary focus:outline-none focus:border-brand-primary resize-y"
-                />
+            {/* Attached File Chip (ChatGPT / Claude style) */}
+            {attachedFile && (
+              <div className="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-bg-card border border-border-subtle shadow-xs w-fit text-xs animate-fade-in-up">
+                <FileCode className="w-4 h-4 text-brand-primary shrink-0" />
+                <span className="font-semibold text-text-primary truncate max-w-xs">{attachedFile.name}</span>
+                <span className="text-[10px] text-text-muted font-mono">({(attachedFile.size / 1024).toFixed(1)} KB)</span>
+                <button
+                  type="button"
+                  onClick={handleRemoveFile}
+                  className="p-0.5 rounded-full text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors"
+                  title="Remove attached file"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
             )}
 
@@ -378,33 +433,64 @@ export default function ChatInterface({
                     handleSend();
                   }
                 }}
-                placeholder="Ask DevKnow or search code..."
+                placeholder="Ask DevKnow, search code, or paste snippets directly..."
                 className="w-full bg-transparent text-sm text-text-primary placeholder-text-placeholder focus:outline-none resize-none px-3 py-1.5 max-h-36 leading-relaxed"
               />
 
               {/* Bottom Controls Row inside Pill */}
               <div className="flex items-center justify-between pt-2 px-1">
-                {/* Left: Attach Code (+) button */}
-                <div className="flex items-center space-x-2">
+                {/* Left: Attach File (+) button with Gemini-style Popover Menu */}
+                <div className="flex items-center space-x-2 relative">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={(e) => {
+                      setShowAttachMenu(false);
+                      handleFileAttach(e);
+                    }}
+                    accept=".py,.cs,.ts,.js,.jsx,.tsx,.java,.go,.sql,.cpp,.c,.txt,.md,.json,.yaml,.yml"
+                    className="hidden"
+                  />
+
+                  {/* Gemini-Style Popover Menu */}
+                  {showAttachMenu && (
+                    <div
+                      ref={attachMenuRef}
+                      className="absolute bottom-12 left-0 z-50 w-48 rounded-2xl bg-bg-card border border-border-subtle shadow-2xl p-1.5 space-y-1 animate-fade-in-up"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAttachMenu(false);
+                          fileInputRef.current?.click();
+                        }}
+                        className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs sm:text-[13px] text-text-primary hover:bg-bg-hover transition-colors font-medium text-left select-none group"
+                      >
+                        <Paperclip className="w-4 h-4 text-text-muted group-hover:text-text-primary shrink-0 transition-colors" />
+                        <span>Upload files</span>
+                      </button>
+                    </div>
+                  )}
+
                   <button
+                    id="attach-button"
                     type="button"
-                    onClick={() => setShowCodeInput(!showCodeInput)}
-                    className={`p-2 rounded-full text-xs flex items-center justify-center transition-colors ${
-                      showCodeInput || attachedCode
-                        ? "bg-brand-primary text-white"
+                    onClick={() => setShowAttachMenu((prev) => !prev)}
+                    className={`p-2 rounded-full text-xs flex items-center justify-center transition-all ${
+                      showAttachMenu
+                        ? "bg-bg-hover text-text-primary border border-border-subtle"
+                        : attachedFile
+                        ? "bg-brand-primary/10 text-brand-primary border border-brand-primary/30"
                         : "text-text-muted hover:text-text-primary hover:bg-bg-hover"
                     }`}
-                    title="Attach Code Context"
+                    title={showAttachMenu ? "Close menu" : "Attach file"}
                   >
-                    <Plus className="w-4 h-4" />
+                    {showAttachMenu ? (
+                      <X className="w-4 h-4 transition-transform duration-150" />
+                    ) : (
+                      <Plus className="w-4 h-4 transition-transform duration-150" />
+                    )}
                   </button>
-
-                  {attachedCode && (
-                    <span className="text-[11px] bg-brand-primary/10 text-brand-primary px-2.5 py-0.5 rounded-full font-mono font-medium flex items-center space-x-1">
-                      <Code2 className="w-3.5 h-3.5" />
-                      <span>Code attached</span>
-                    </span>
-                  )}
                 </div>
 
                 {/* Right: Grounding Status + Send Button */}
@@ -416,7 +502,7 @@ export default function ChatInterface({
 
                   <button
                     type="submit"
-                    disabled={isLoading || !inputQuery.trim()}
+                    disabled={isLoading || (!inputQuery.trim() && !attachedFile)}
                     className="w-8 h-8 rounded-full bg-brand-button hover:bg-brand-hover text-white disabled:opacity-30 flex items-center justify-center transition-all shadow-xs active:scale-95"
                     title="Send message"
                   >

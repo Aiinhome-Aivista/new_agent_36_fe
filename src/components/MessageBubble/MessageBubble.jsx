@@ -250,14 +250,24 @@ export default function MessageBubble({ message, onKBSaved, onRetry }) {
             <div className="pt-2 border-t border-border-subtle/60 text-xs">
               <button
                 onClick={() => setShowAttachedCode(!showAttachedCode)}
-                className="text-brand-primary hover:underline flex items-center space-x-1 font-mono text-[11px]"
+                className="text-brand-primary hover:underline flex items-center space-x-1.5 font-mono text-[11px]"
               >
                 <Code className="w-3.5 h-3.5" />
-                <span>{showAttachedCode ? 'Hide Attached Code' : 'View Attached Code'}</span>
+                <span>
+                  {showAttachedCode 
+                    ? 'Hide Attached File' 
+                    : message.attached_file_name 
+                    ? `View Attached File (${message.attached_file_name})` 
+                    : 'View Attached Code'}
+                </span>
               </button>
               {showAttachedCode && (
                 <div className="mt-2">
-                  <CodeViewer code={message.attached_code} language="code" title="Attached Code Context" />
+                  <CodeViewer 
+                    code={message.attached_code} 
+                    language="code" 
+                    title={message.attached_file_name || "Attached Code Context"} 
+                  />
                 </div>
               )}
             </div>
