@@ -8,14 +8,15 @@ import {
   ShieldCheck,
   ShieldAlert,
   CheckCircle2,
-  ThumbsUp
+  ThumbsUp,
+  RotateCcw
 } from 'lucide-react';
 import FunctionCard from '../FunctionCard/FunctionCard';
 import SaveToKBPrompt from '../SaveToKBPrompt/SaveToKBPrompt';
 import CodeViewer from '../CodeViewer/CodeViewer';
 import ThinkingAccordion from '../ThinkingAccordion/ThinkingAccordion';
 
-export default function MessageBubble({ message, onKBSaved }) {
+export default function MessageBubble({ message, onKBSaved, onRetry }) {
   const isUser = message.role === 'user';
   const isKBHit = message.answer_source === 'kb_hit';
   const isLLMFallback = message.answer_source === 'llm_fallback';
@@ -359,9 +360,44 @@ export default function MessageBubble({ message, onKBSaved }) {
           {message.message ? (
             renderFormattedContent(message.message)
           ) : isStreaming ? (
-            <div className="flex items-center space-x-2 text-xs text-text-muted py-1">
-              <span className="inline-block w-2 h-3.5 bg-brand-primary animate-pulse" />
-              <span>DevKnow is drafting response...</span>
+            /* ── Rich Skeleton Response Loader while waiting for backend synthesis ── */
+            <div className="space-y-3.5 py-1.5 animate-pulse" role="status" aria-label="Synthesizing response">
+              <div className="flex items-center space-x-2 text-xs text-brand-primary font-medium">
+                <span className="w-2 h-2 rounded-full bg-brand-primary animate-ping" />
+                <span>DevKnow is analyzing knowledge base and synthesizing solution...</span>
+              </div>
+              <div className="space-y-2.5 max-w-2xl">
+                <div className="h-3.5 bg-border-subtle/80 rounded-full w-11/12" />
+                <div className="h-3.5 bg-border-subtle/60 rounded-full w-full" />
+                <div className="h-3.5 bg-border-subtle/70 rounded-full w-4/5" />
+                <div className="h-3.5 bg-border-subtle/50 rounded-full w-3/5" />
+              </div>
+              {/* Code skeleton preview block */}
+              <div className="mt-3 p-3.5 rounded-xl bg-bg-card/70 border border-border-subtle/50 space-y-2 max-w-xl">
+                <div className="h-3 bg-border-subtle/50 rounded w-1/4" />
+                <div className="h-3 bg-border-subtle/40 rounded w-3/4" />
+                <div className="h-3 bg-border-subtle/30 rounded w-1/2" />
+              </div>
+            </div>
+          ) : message.is_error ? (
+            /* ── Explicit Error Alert Card ── */
+            <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs space-y-2.5">
+              <div className="flex items-center space-x-2 font-semibold">
+                <ShieldAlert className="w-4 h-4 text-rose-500 shrink-0" />
+                <span>Response Generation Error</span>
+              </div>
+              <p className="text-text-secondary leading-relaxed">
+                {message.message || "Unable to receive response from backend. The backend server might be restarting or unreachable on port 5000."}
+              </p>
+              {onRetry && message.user_query && (
+                <button
+                  onClick={() => onRetry(message.user_query)}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-bg-card hover:bg-bg-hover text-brand-primary border border-brand-orangeBorder/40 font-semibold text-xs transition-colors shadow-xs"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Retry Question</span>
+                </button>
+              )}
             </div>
           ) : null}
         </div>

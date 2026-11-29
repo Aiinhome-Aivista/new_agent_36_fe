@@ -166,6 +166,11 @@ export const api = {
     return res.data;
   },
 
+  async batchApproveStaged(ids = []) {
+    const res = await apiClient.post('/knowledge-base/staging-queue/batch-approve', { ids });
+    return res.data;
+  },
+
   async rejectStagedFunction(id, data = {}) {
     const res = await apiClient.post(`/knowledge-base/staging-queue/${id}/reject`, data);
     return res.data;

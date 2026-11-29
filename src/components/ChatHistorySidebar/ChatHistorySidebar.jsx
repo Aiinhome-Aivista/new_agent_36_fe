@@ -6,7 +6,9 @@ import {
   Loader2, 
   PanelLeftClose, 
   PanelLeftOpen,
-  Clock
+  Clock,
+  AlertCircle,
+  RotateCcw
 } from 'lucide-react';
 import { api } from '../../services/api';
 
@@ -37,6 +39,8 @@ export default function ChatHistorySidebar({
     }
   });
 
+  const [hasError, setHasError] = useState(false);
+
   useEffect(() => {
     loadConversations();
   }, [refreshTrigger, activeSessionId]);
@@ -44,6 +48,7 @@ export default function ChatHistorySidebar({
   const loadConversations = async (retryCount = 0) => {
     try {
       setLoading(true);
+      setHasError(false);
       const res = await api.getConversations();
       if (res.success && res.conversations) {
         setConversations(res.conversations);
@@ -52,10 +57,11 @@ export default function ChatHistorySidebar({
         } catch (e) {}
       }
     } catch (err) {
-      if (retryCount < 2) {
-        setTimeout(() => loadConversations(retryCount + 1), 1500);
+      if (retryCount < 1) {
+        setTimeout(() => loadConversations(retryCount + 1), 1200);
       } else {
-        console.warn('Backend connecting...', err.message);
+        setHasError(true);
+        console.warn('Backend connection error in sidebar:', err?.message || err);
       }
     } finally {
       setLoading(false);
@@ -131,6 +137,24 @@ export default function ChatHistorySidebar({
                   />
                 </div>
               ))}
+            </div>
+          ) : hasError && conversations.length === 0 ? (
+            /* Disconnected / Offline State with Retry button */
+            <div className="mx-1 my-3 p-3 rounded-2xl bg-red-500/10 border border-red-500/20 text-center space-y-2">
+              <div className="flex items-center justify-center space-x-1.5 text-xs text-red-400 font-semibold">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-red-500" />
+                <span>Backend Offline</span>
+              </div>
+              <p className="text-[11px] text-text-muted leading-tight">
+                Unable to reach DevKnow on port 5000.
+              </p>
+              <button
+                onClick={() => { setHasError(false); loadConversations(); }}
+                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-bg-card hover:bg-bg-hover text-text-primary text-xs border border-border-subtle shadow-xs transition-all active:scale-95"
+              >
+                <RotateCcw className="w-3 h-3 text-brand-primary" />
+                <span>Retry</span>
+              </button>
             </div>
           ) : conversations.length === 0 ? (
             <div className="px-3 py-8 text-center text-[11px] text-text-muted">

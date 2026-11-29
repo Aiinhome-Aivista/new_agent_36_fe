@@ -6,6 +6,8 @@ import {
   Sparkles,
   Plus,
   ArrowUp,
+  AlertCircle,
+  RotateCcw,
 } from "lucide-react";
 import MessageBubble from "../MessageBubble/MessageBubble";
 import { api } from "../../services/api";
@@ -23,6 +25,7 @@ export default function ChatInterface({
   const [selectedLanguage, setSelectedLanguage] = useState("all");
   const [isLoading, setIsLoading] = useState(false);
   const [isSessionLoading, setIsSessionLoading] = useState(false);
+  const [sessionError, setSessionError] = useState(null);
   const [streamingMessage, setStreamingMessage] = useState(null);
 
   const messagesEndRef = useRef(null);
@@ -62,12 +65,14 @@ export default function ChatInterface({
       loadConversation(sessionId);
     } else {
       setMessages([]);
+      setSessionError(null);
     }
   }, [sessionId]);
 
   const loadConversation = async (sid, retryCount = 0) => {
     try {
       setIsSessionLoading(true);
+      setSessionError(null);
       const data = await api.getConversation(sid);
       if (data.success && data.messages) {
         setMessages(data.messages);
@@ -75,9 +80,10 @@ export default function ChatInterface({
         setMessages([]);
       }
     } catch (e) {
-      if (retryCount < 2) {
-        setTimeout(() => loadConversation(sid, retryCount + 1), 1500);
+      if (retryCount < 1) {
+        setTimeout(() => loadConversation(sid, retryCount + 1), 1000);
       } else {
+        setSessionError("Unable to connect to backend server on port 5000.");
         setMessages([]);
       }
     } finally {
@@ -85,22 +91,24 @@ export default function ChatInterface({
     }
   };
 
-  const handleSend = async (e) => {
+  const handleSend = async (e, retryQuery = null) => {
     if (e) e.preventDefault();
-    const query = inputQuery.trim();
+    const query = (typeof retryQuery === "string" ? retryQuery : inputQuery).trim();
     if (!query || isLoading) return;
 
     const userMessage = {
       role: "user",
       message: query,
-      attached_code: attachedCode.trim() || null,
+      attached_code: !retryQuery && attachedCode.trim() ? attachedCode.trim() : null,
       created_at: new Date().toISOString(),
     };
 
     setMessages((prev) => [...prev, userMessage]);
-    setInputQuery("");
-    setAttachedCode("");
-    setShowCodeInput(false);
+    if (!retryQuery) {
+      setInputQuery("");
+      setAttachedCode("");
+      setShowCodeInput(false);
+    }
     setIsLoading(true);
 
     if (textareaRef.current) {
@@ -251,8 +259,25 @@ export default function ChatInterface({
             </div>
           )}
 
+          {/* Backend Connection Error Banner */}
+          {sessionError && (
+            <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-400 animate-fade-in-up">
+              <div className="flex items-center space-x-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+                <span>{sessionError} Please verify DevKnow is running on port 5000.</span>
+              </div>
+              <button
+                onClick={() => loadConversation(sessionId)}
+                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-bg-card hover:bg-bg-hover text-text-primary border border-border-subtle text-xs transition-colors shrink-0 shadow-xs"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-brand-primary" />
+                <span>Retry Connection</span>
+              </button>
+            </div>
+          )}
+
           {/* Empty Conversation Welcome Screen */}
-          {!isSessionLoading && messages.length === 0 && !streamingMessage && (
+          {!isSessionLoading && messages.length === 0 && !streamingMessage && !sessionError && (
             <div className="h-full flex flex-col items-center justify-center py-16 text-center max-w-lg mx-auto">
               <div className="w-12 h-12 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center mb-4 shadow-xs">
                 <Sparkles className="w-6 h-6" />
@@ -294,6 +319,7 @@ export default function ChatInterface({
               key={msg.id || index} 
               message={msg} 
               onKBSaved={onConversationUpdated} 
+              onRetry={(q) => handleSend(null, q)}
             />
           ))}
 
