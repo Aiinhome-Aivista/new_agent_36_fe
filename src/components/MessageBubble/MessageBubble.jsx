@@ -9,7 +9,8 @@ import {
   ShieldAlert,
   CheckCircle2,
   ThumbsUp,
-  RotateCcw
+  RotateCcw,
+  ChevronDown
 } from 'lucide-react';
 import FunctionCard from '../FunctionCard/FunctionCard';
 import SaveToKBPrompt from '../SaveToKBPrompt/SaveToKBPrompt';
@@ -25,6 +26,7 @@ export default function MessageBubble({ message, onKBSaved, onRetry }) {
   const isStreaming = Boolean(message.is_streaming);
   const [showAttachedCode, setShowAttachedCode] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showRetrievedFunctions, setShowRetrievedFunctions] = useState(false);
 
   // Compute grounding stats for display (supporting live stream & history)
   const groundingStats = message.grounding_stats || (
@@ -275,59 +277,23 @@ export default function MessageBubble({ message, onKBSaved, onRetry }) {
 
       {/* Message Column */}
       <div className="flex-1 min-w-0 space-y-2.5">
-        {/* Top Badges (Discreet & Minimal) */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-bold text-xs text-text-primary font-display mr-1">
-              DevKnow
+        {/* Top Header (Clean & Minimal: DevKnow label only) */}
+        <div className="flex items-center justify-between">
+          <span className="font-bold text-xs text-text-primary font-display">
+            DevKnow
+          </span>
+
+          {isSecurityBlocked ? (
+            <span className="flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-500 border border-rose-500/30">
+              <ShieldAlert className="w-3 h-3 text-rose-500" />
+              <span>Security Alert</span>
             </span>
-
-            {isKBHit && (
-              <>
-                <span className="flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                  <ShieldCheck className="w-3 h-3 text-emerald-500" />
-                  <span>From Runbook</span>
-                  {message.similarity_score !== undefined && (
-                    <span className="ml-1 opacity-75 font-mono">({Math.round(message.similarity_score * 100)}%)</span>
-                  )}
-                </span>
-                {groundingStats && (
-                  <span className="flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    <span>KB: {groundingStats.kb_percentage}%</span>
-                    <span className="opacity-40">•</span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-brand-primary" />
-                    <span>LLM: {groundingStats.llm_percentage}%</span>
-                  </span>
-                )}
-              </>
-            )}
-
-            {isSecurityBlocked ? (
-              <span className="flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-500 border border-rose-500/30">
-                <ShieldAlert className="w-3 h-3 text-rose-500" />
-                <span>Security Alert</span>
-              </span>
-            ) : isGuardrailBlocked ? (
-              <span className="flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-500 border border-amber-500/30">
-                <ShieldAlert className="w-3 h-3 text-amber-500" />
-                <span>Domain Guardrail</span>
-              </span>
-            ) : isLLMFallback && (
-              <>
-                <span className="flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-bg-input text-text-muted border border-border-subtle">
-                  <span>General AI</span>
-                </span>
-                {groundingStats && (
-                  <span className="flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-bg-card text-text-muted border border-border-subtle">
-                    <span>KB: 0%</span>
-                    <span className="opacity-40">•</span>
-                    <span className="text-brand-primary font-semibold">LLM: 100%</span>
-                  </span>
-                )}
-              </>
-            )}
-          </div>
+          ) : isGuardrailBlocked ? (
+            <span className="flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-500 border border-amber-500/30">
+              <ShieldAlert className="w-3 h-3 text-amber-500" />
+              <span>Domain Guardrail</span>
+            </span>
+          ) : null}
         </div>
 
         {/* Collapsible Thinking / Reasoning Process (Claude / Gemini 2.0 style) */}
@@ -340,18 +306,45 @@ export default function MessageBubble({ message, onKBSaved, onRetry }) {
           />
         )}
 
-        {/* Retrieved Functions Cards */}
+        {/* Retrieved Functions Cards (Collapsible One-Line Accordion) */}
         {message.retrieved_functions && message.retrieved_functions.length > 0 && (
-          <div className="my-3 space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-text-primary pb-1 border-b border-border-subtle">
-              <span className="flex items-center space-x-1.5">
-                <Database className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Retrieved Runbook Functions ({message.retrieved_functions.length})</span>
-              </span>
-            </div>
-            {message.retrieved_functions.map((fn) => (
-              <FunctionCard key={fn.id} func={fn} isExpandedDefault={message.retrieved_functions.length === 1} />
-            ))}
+          <div className="my-2 rounded-xl border border-border-subtle bg-bg-panel/70 overflow-hidden transition-all duration-200">
+            <button
+              onClick={() => setShowRetrievedFunctions(!showRetrievedFunctions)}
+              className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-bg-hover transition-colors select-none group"
+            >
+              <div className="flex items-center space-x-2 text-xs">
+                <div className="w-5 h-5 rounded-md bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
+                  <Database className="w-3.5 h-3.5" />
+                </div>
+                <span className="font-semibold text-text-secondary group-hover:text-text-primary text-[11px]">
+                  Retrieved Runbook Functions ({message.retrieved_functions.length})
+                </span>
+                <span className="text-[10px] text-text-muted hidden sm:inline opacity-75">
+                  • Cited organizational functions
+                </span>
+              </div>
+
+              <div className="flex items-center space-x-1.5 text-text-muted text-[11px]">
+                <span className="text-[10px] uppercase font-mono tracking-wider opacity-60">
+                  {showRetrievedFunctions ? 'Hide' : `${message.retrieved_functions.length} functions`}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    showRetrievedFunctions ? 'rotate-180' : ''
+                  }`}
+                />
+              </div>
+            </button>
+
+            {/* Expanded Functions List */}
+            {showRetrievedFunctions && (
+              <div className="px-3 pb-3 pt-1 border-t border-border-subtle/60 space-y-2">
+                {message.retrieved_functions.map((fn) => (
+                  <FunctionCard key={fn.id} func={fn} isExpandedDefault={false} />
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -360,24 +353,11 @@ export default function MessageBubble({ message, onKBSaved, onRetry }) {
           {message.message ? (
             renderFormattedContent(message.message)
           ) : isStreaming ? (
-            /* ── Rich Skeleton Response Loader while waiting for backend synthesis ── */
-            <div className="space-y-3.5 py-1.5 animate-pulse" role="status" aria-label="Synthesizing response">
-              <div className="flex items-center space-x-2 text-xs text-brand-primary font-medium">
-                <span className="w-2 h-2 rounded-full bg-brand-primary animate-ping" />
-                <span>DevKnow is analyzing knowledge base and synthesizing solution...</span>
-              </div>
-              <div className="space-y-2.5 max-w-2xl">
-                <div className="h-3.5 bg-border-subtle/80 rounded-full w-11/12" />
-                <div className="h-3.5 bg-border-subtle/60 rounded-full w-full" />
-                <div className="h-3.5 bg-border-subtle/70 rounded-full w-4/5" />
-                <div className="h-3.5 bg-border-subtle/50 rounded-full w-3/5" />
-              </div>
-              {/* Code skeleton preview block */}
-              <div className="mt-3 p-3.5 rounded-xl bg-bg-card/70 border border-border-subtle/50 space-y-2 max-w-xl">
-                <div className="h-3 bg-border-subtle/50 rounded w-1/4" />
-                <div className="h-3 bg-border-subtle/40 rounded w-3/4" />
-                <div className="h-3 bg-border-subtle/30 rounded w-1/2" />
-              </div>
+            /* ── Sleek Modern Shimmer Placeholder (Gemini / Claude style, NO hollow boxes) ── */
+            <div className="space-y-2.5 py-2 max-w-xl animate-pulse" role="status" aria-label="Synthesizing response">
+              <div className="h-3 bg-brand-primary/20 rounded-full w-5/6" />
+              <div className="h-3 bg-border-subtle/70 rounded-full w-full" />
+              <div className="h-3 bg-border-subtle/50 rounded-full w-3/4" />
             </div>
           ) : message.is_error ? (
             /* ── Explicit Error Alert Card ── */
@@ -402,26 +382,67 @@ export default function MessageBubble({ message, onKBSaved, onRetry }) {
           ) : null}
         </div>
 
-        {/* Bottom Actions Row (Copy, Thumbs, etc.) */}
+        {/* Bottom Actions Row & Simple Classic Grounding Badges (Small, clean, on the same line) */}
         {!isStreaming && message.message && (
-          <div className="flex items-center space-x-3 pt-2 text-text-muted">
-            <button
-              onClick={handleCopyMessage}
-              className="flex items-center space-x-1 text-xs hover:text-text-primary px-2 py-1 rounded-lg hover:bg-bg-card transition-colors"
-              title="Copy message"
-            >
-              {copied ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 text-text-muted mt-1">
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={handleCopyMessage}
+                className="flex items-center space-x-1.5 text-xs hover:text-text-primary px-2.5 py-1 rounded-lg hover:bg-bg-card border border-border-subtle/50 transition-colors shadow-2xs"
+                title="Copy response content"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                    <span className="text-emerald-500 text-[11px] font-medium">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span className="text-[11px]">Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Small, Simple, Classic Grounding Badges */}
+            <div className="flex flex-wrap items-center gap-2">
+              {isKBHit && (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span className="text-emerald-500 text-[11px] font-medium">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span className="text-[11px]">Copy</span>
+                  <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>From Runbook</span>
+                    {message.similarity_score !== undefined && (
+                      <span className="opacity-75 font-mono">({Math.round(message.similarity_score * 100)}%)</span>
+                    )}
+                  </span>
+
+                  {groundingStats && (
+                    <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-medium bg-bg-card border border-border-subtle text-text-secondary">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                      <span>KB: {groundingStats.kb_percentage}%</span>
+                      <span className="opacity-40">•</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-brand-primary inline-block" />
+                      <span>LLM: {groundingStats.llm_percentage}%</span>
+                    </span>
+                  )}
                 </>
               )}
-            </button>
+
+              {isLLMFallback && (
+                <>
+                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-bg-input text-text-muted border border-border-subtle">
+                    <span>General AI</span>
+                  </span>
+                  {groundingStats && (
+                    <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full font-mono text-[10px] bg-bg-card border border-border-subtle text-text-muted">
+                      <span className="w-1.5 h-1.5 rounded-full bg-brand-primary inline-block" />
+                      <span>LLM: 100%</span>
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         )}
 
