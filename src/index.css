@@ -16,6 +16,7 @@
   --text-placeholder: #B0B0B0;
 
   --border-subtle: #E5E7EB;
+  --border-subtle-rgb: 229 231 235;
   --border-strong: #FF8A55;
   --border-orange: #FF8A55;
 
@@ -39,6 +40,7 @@
   --text-placeholder: #6b7280;
 
   --border-subtle: #333333;
+  --border-subtle-rgb: 51 51 51;
   --border-strong: #FF8A55;
   --border-orange: #FF8A55;
 

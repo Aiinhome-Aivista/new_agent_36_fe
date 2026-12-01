@@ -23,7 +23,7 @@ export default {
         'text-secondary': 'var(--text-secondary)',
         'text-muted': 'var(--text-muted)',
         'text-placeholder': 'var(--text-placeholder)',
-        'border-subtle': 'var(--border-subtle)',
+        'border-subtle': 'rgb(var(--border-subtle-rgb, 51 51 51) / <alpha-value>)',
         'border-strong': 'var(--border-strong)',
         'border-orange': 'var(--border-orange)',
         'sidebar-bg': 'var(--sidebar-bg)',
