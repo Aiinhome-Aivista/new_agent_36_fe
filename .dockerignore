@@ -1,0 +1,21 @@
+# Version control & CI
+.git
+.github
+.gitignore
+
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+
+# Local environment files (Docker uses build-arg VITE_API_BASE_URL)
+.env
+.env.*
+!.env.example
+
+# Logs, editors & OS
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
